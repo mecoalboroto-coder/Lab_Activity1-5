@@ -91,3 +91,16 @@
 | Correction | None |
 | Retest outcome | Not required |
 | Evidence reference | `docs/evidence/T07.txt` (API requests and responses, dependency listing, PostgreSQL reads before and after); `scripts/t07.ps1`; `docs/evidence/screenshots/T07-01` to `T07-12`. Code path: `src/EquipmentBorrowing.Desktop/App.axaml.cs` (`ConfigureServices`) registers `HttpClient` and `CampusApiClient`; the ViewModels call `Http/CampusApiClient.cs`; `ViewModels/MainWindowViewModel.cs` reloads related screens after changes and on navigation. |
+
+## T08: Unreachable API, database error and recovery
+
+| Field | Entry |
+|---|---|
+| Test ID / date / environment | T08, 2026-11-29. Windows, .NET 8, PostgreSQL 18, database `equipment_borrowing_test`, API at `http://localhost:5171`, Avalonia desktop with the code of commit `62cda10`. Dataset reset and ST-800 saved before the outage; fixed application date 2026-11-10. |
+| Expected result | With the API stopped there is no HTTP response and the desktop reports a connection failure; with an invalid database connection the API returns a safe 500 that the desktop shows as a server error; failed changes persist nothing; after restoring the configuration and restarting, requests return 200 and earlier data is present; no secrets in responses or logs. |
+| Observed result | As expected. API stopped: `curl` exit code 7 with status 000, and the desktop reported that it could not reach the API. Invalid connection (unused port and a dummy password): reads and a registration returned 500 with only a code and a safe message, and the desktop showed "Server error (HTTP 500)" for loading and for registering ST-803. After recovery `GET /students` returned 200, ST-800 was still present in the API, desktop and PostgreSQL, and no failed registration had been saved. The script found no password in the API log or the test record. |
+| Pass / fail | **Pass** |
+| Issue / diagnosis | None. Limitations: no screenshot was captured of a desktop registration attempt while the API was stopped (the stopped-API change request is evidenced by `curl`). A connection lost during commit (unknown outcome) was not forced in this run. |
+| Correction | None |
+| Retest outcome | Not required |
+| Evidence reference | `docs/evidence/T08.txt` (transport errors, 500 responses, PostgreSQL reads before, during and after); `docs/evidence/T08-api-log.txt`; `scripts/t08.ps1`; `docs/evidence/screenshots/T08-01` to `T08-03`. Code path: `src/EquipmentBorrowing.Desktop/Http/CampusApiClient.cs` (`SendAsync`, `NoResponse`, `ReadError`) separates no response, 500 and unknown outcome without retrying; `src/EquipmentBorrowing.Api/ApiErrors.cs` returns the safe 500 body. |

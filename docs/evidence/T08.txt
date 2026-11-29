@@ -1,0 +1,157 @@
+﻿T08 run at 2026-11-29 17:05:20 +08:00
+
+=== Setup: save one record while everything works ===
+
+POST http://localhost:5171/api/v1/students
+Request: {"studentNumber":"ST-800","fullName":"Saved Before Outage","contact":null}
+Status: 201 (curl exit code 0)
+Body: {"id":5,"studentNumber":"ST-800","fullName":"Saved Before Outage","contact":null,"isEligible":true}
+[PASS] expected status 201
+
+--- PostgreSQL (equipment_borrowing_test): before the outage, 17:05:24 ---
+ Id | StudentNumber |        Name         
+----+---------------+---------------------
+  1 | ST-100        | Ada Cruz
+  2 | ST-200        | Ben Diaz
+  3 | ST-300        | Cara Lim
+  4 | ST-400        | Dani Ong
+  5 | ST-800        | Saved Before Outage
+(5 rows)
+
+ equipment 
+-----------
+         7
+(1 row)
+
+ borrowings 
+------------
+          4
+(1 row)
+
+
+All T08 Setup checks passed.
+
+=== Step 1: API stopped, 17:05:58 ===
+
+GET http://localhost:5171/api/v1/students
+Status: 000 (curl exit code 7)
+Transport error: curl: (7) Failed to connect to localhost:5171 after 4 ms: Could not connect to server
+Body: 
+[PASS] expected status 000
+
+POST http://localhost:5171/api/v1/students
+Request: {"studentNumber":"ST-801","fullName":"Sent While Down","contact":null}
+Status: 000 (curl exit code 7)
+Transport error: curl: (7) Failed to connect to localhost:5171 after 1 ms: Could not connect to server
+Body: 
+[PASS] expected status 000
+
+--- PostgreSQL (equipment_borrowing_test): while the API is stopped, 17:06:03 ---
+ Id | StudentNumber |        Name         
+----+---------------+---------------------
+  1 | ST-100        | Ada Cruz
+  2 | ST-200        | Ben Diaz
+  3 | ST-300        | Cara Lim
+  4 | ST-400        | Dani Ong
+  5 | ST-800        | Saved Before Outage
+(5 rows)
+
+ equipment 
+-----------
+         7
+(1 row)
+
+ borrowings 
+------------
+          4
+(1 row)
+
+
+All T08 Down checks passed.
+
+=== Step 2: API running with an invalid database connection, 17:09:45 ===
+
+GET http://localhost:5171/api/v1/students
+Status: 500 (curl exit code 0)
+Body: {"code":"server_error","message":"The server could not complete the request. Please try again later."}
+[PASS] expected status 500
+[PASS] error body has only a safe code and message
+
+GET http://localhost:5171/api/v1/equipment
+Status: 500 (curl exit code 0)
+Body: {"code":"server_error","message":"The server could not complete the request. Please try again later."}
+[PASS] expected status 500
+[PASS] error body has only a safe code and message
+
+GET http://localhost:5171/api/v1/borrowings
+Status: 500 (curl exit code 0)
+Body: {"code":"server_error","message":"The server could not complete the request. Please try again later."}
+[PASS] expected status 500
+[PASS] error body has only a safe code and message
+
+POST http://localhost:5171/api/v1/students
+Request: {"studentNumber":"ST-801","fullName":"Sent With Bad Database","contact":null}
+Status: 500 (curl exit code 0)
+Body: {"code":"server_error","message":"The database could not be reached or the operation failed. No changes were saved."}
+[PASS] expected status 500
+[PASS] error body has only a safe code and message
+
+--- PostgreSQL (equipment_borrowing_test): during the database error, 17:10:10 ---
+ Id | StudentNumber |        Name         
+----+---------------+---------------------
+  1 | ST-100        | Ada Cruz
+  2 | ST-200        | Ben Diaz
+  3 | ST-300        | Cara Lim
+  4 | ST-400        | Dani Ong
+  5 | ST-800        | Saved Before Outage
+(5 rows)
+
+ equipment 
+-----------
+         7
+(1 row)
+
+ borrowings 
+------------
+          4
+(1 row)
+
+
+All T08 BadDb checks passed.
+
+=== Step 3: correct configuration restored and processes restarted, 17:13:11 ===
+
+GET http://localhost:5171/api/v1/students
+Status: 200 (curl exit code 0)
+Body: [{"id":1,"studentNumber":"ST-100","fullName":"Ada Cruz","contact":null,"isEligible":true},{"id":2,"studentNumber":"ST-200","fullName":"Ben Diaz","contact":null,"isEligible":false},{"id":3,"studentNumber":"ST-300","fullName":"Cara Lim","contact":null,"isEligible":true},{"id":4,"studentNumber":"ST-400","fullName":"Dani Ong","contact":null,"isEligible":true},{"id":5,"studentNumber":"ST-800","fullName":"Saved Before Outage","contact":null,"isEligible":true}]
+[PASS] expected status 200
+[PASS] record saved before the outage is still there
+[PASS] no failed registration was saved
+
+--- PostgreSQL (equipment_borrowing_test): after recovery, 17:13:16 ---
+ Id | StudentNumber |        Name         
+----+---------------+---------------------
+  1 | ST-100        | Ada Cruz
+  2 | ST-200        | Ben Diaz
+  3 | ST-300        | Cara Lim
+  4 | ST-400        | Dani Ong
+  5 | ST-800        | Saved Before Outage
+(5 rows)
+
+ equipment 
+-----------
+         7
+(1 row)
+
+ borrowings 
+------------
+          4
+(1 row)
+
+
+[PASS] API log from the database error was captured
+[PASS] API log contains no password or connection string
+Saved to docs/evidence/T08-api-log.txt
+[PASS] test record contains no password
+
+All T08 Restored checks passed.
