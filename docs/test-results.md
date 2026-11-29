@@ -11,7 +11,7 @@
 | Issue / diagnosis | Required request fields shown as optional and nullable; `available` typed as string; `status`, `sort` and `direction` had no allowed values; `Location` header not described. The generated description did not reflect the validation done in code. |
 | Correction | Added `ContractDocumentFilter` (`src/EquipmentBorrowing.Api`) and registered it in `Program.cs`. |
 | Retest outcome | Script checks passed; the regenerated `docs/openapi.json` was reviewed and the four issues are corrected. **Pass** |
-| Evidence reference | Run 1: `docs/evidence/T01-run1.txt`, `docs/evidence/openapi-run1.json`. Retest: `docs/evidence/T01.txt`, `docs/openapi.json`. Database counts (4 students, 7 equipment, 4 borrowings, 3 active): pgAdmin screenshot. |
+| Evidence reference | Run 1: `docs/evidence/T01-run1.txt`, `docs/evidence/openapi-run1.json`. Retest: `docs/evidence/T01.txt`, `docs/openapi.json`. Database counts (4 students, 7 equipment, 4 borrowings, 3 active) were checked in pgAdmin; that screenshot is not stored in the repository. |
 
 ## T02: Student management and eligibility
 

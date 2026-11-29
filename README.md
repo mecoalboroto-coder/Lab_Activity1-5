@@ -1,15 +1,121 @@
 # Equipment Borrowing System
 
-Laboratory Activities 1, 2 & 3 — ITSD 81: Desktop Application Development
+ITSD 81: Desktop Application Development, Laboratory Activities 1 to 5
 
-A C#/.NET application for a Campus Equipment Borrowing System, built in three stages:
-**Laboratory Activity 1** established the architectural foundation (Domain, Application,
-Infrastructure, Console demo, Tests). **Laboratory Activity 2** added an Avalonia desktop
-UI on top of that same foundation using the MVVM pattern. **Laboratory Activity 3**
-replaced the temporary in-memory persistence with a real SQLite database via Entity
-Framework Core — without changing the architecture established in the first two activities.
+**Team:** Meco D. Alboroto (2023303263) and Ryan Osmena (2023303263)
+
+A Campus Equipment Borrowing System in C#/.NET. Since Laboratory Activity 5, an ASP.NET Core REST API sits over the application and PostgreSQL layers, and the Avalonia desktop app uses only that API.
+
+- Original Lab 4 submission: commit `3e9e946`, tag `lab4-submitted`
+- Completed Lab 5 revision: tag `lab5-submitted`
+
+## Lab 5 documents
+
+| Document | Content |
+|---|---|
+| [docs/api-contract.md](docs/api-contract.md) | Endpoints API-01 to API-16, bodies, statuses and errors |
+| [docs/openapi.json](docs/openapi.json) | Machine-readable OpenAPI description |
+| [docs/architecture.md](docs/architecture.md) | Layers, code paths, transactions and failure handling |
+| [docs/lab5-traceability.md](docs/lab5-traceability.md) | Use case to rule, endpoint, test, code and evidence |
+| [docs/test-results.md](docs/test-results.md) | T01 to T08 record, including failures and retests |
+| [docs/lab5-baseline.md](docs/lab5-baseline.md) | Baseline and before/after boundary |
+
+## Prerequisites
+
+- Windows with .NET SDK 8 or later (projects target `net8.0`)
+- PostgreSQL 16 or later (developed with 18) running locally
+- `psql` (the test scripts expect `C:\Program Files\PostgreSQL\18\bin\psql.exe`)
+
+## 1. Create the databases
+
+```powershell
+psql -U postgres -h localhost -c "CREATE DATABASE equipment_borrowing;"
+psql -U postgres -h localhost -c "CREATE DATABASE equipment_borrowing_test;"
+```
+
+`equipment_borrowing` is the working database. `equipment_borrowing_test` is disposable: tests and resets delete its data.
+
+## 2. Configure the connection (never committed)
+
+Only the API connects to PostgreSQL. Use .NET user secrets:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=equipment_borrowing;Username=postgres;Password=<your password>" --project src\EquipmentBorrowing.Api
+```
+
+An environment variable overrides the secret, for example to use the test database in one window:
+
+```powershell
+$env:ConnectionStrings__Default = "Host=localhost;Port=5432;Database=equipment_borrowing_test;Username=postgres;Password=<your password>"
+```
+
+## 3. Migrations
+
+The API applies pending EF Core migrations when it starts, so starting it against an empty database creates the schema. The migrations are in `src/EquipmentBorrowing.Infrastructure/Migrations`. If the database cannot be reached, the API still starts, logs a warning, and database requests return 500.
+
+## 4. Start the API (first window)
+
+```powershell
+dotnet build
+dotnet run --project src\EquipmentBorrowing.Api
+```
+
+It listens on `http://localhost:5171`. Interactive documentation is at `http://localhost:5171/swagger`. The desktop app does not need to be running.
+
+## 5. Start the desktop app (second window)
+
+```powershell
+dotnet run --project src\EquipmentBorrowing.Desktop
+```
+
+The desktop calls `http://localhost:5171`. To use another address, set `EQUIPMENT_BORROWING_API_URL` before starting it. It needs no database settings.
+
+## 6. Seed or reset a disposable dataset
+
+```powershell
+psql -U postgres -h localhost -d equipment_borrowing_test -v ON_ERROR_STOP=1 -f scripts\reset-test-data.sql
+```
+
+This **deletes all data** and loads the controlled dataset: students ST-100 to ST-400, equipment EQ-001 to EQ-007 and four borrowings. The script refuses to run on any database other than `equipment_borrowing_test`. The API and desktop do not seed data automatically.
+
+## 7. Test settings (disposable database only)
+
+| Environment variable (set for the API) | Effect |
+|---|---|
+| `EQUIPMENT_BORROWING_FIXED_DATE=2026-11-10` | Fixes the application date used by the tests |
+| `EQUIPMENT_BORROWING_FAIL_BEFORE_COMMIT=1` | Throws after rows are written and before commit, to prove rollback |
+| `EQUIPMENT_BORROWING_SKIP_MIGRATION=1` | Skips the startup migration |
+
+Remove them for normal use.
+
+## 8. Tests
+
+```powershell
+dotnet test
+```
+
+25 automated tests cover application rules with in-memory repositories. API, PostgreSQL and desktop behavior is covered by T01 to T08. The scripts in `scripts/` run them with the API started against `equipment_borrowing_test` and the fixed date:
+
+| Script | Usage |
+|---|---|
+| `t01.ps1`, `t06.ps1` | No parameters |
+| `t02.ps1`, `t03.ps1`, `t04.ps1` | Run once, restart the API, run again with `-AfterRestart` |
+| `t05.ps1` | Run once normally, then with `-Fault` while the API has the failure variable set |
+| `t07.ps1` | `-Part 1`, `-Part 2`, `-Part 3`; the desktop steps are done by hand |
+| `t08.ps1` | `-Step Setup`, `Down`, `BadDb`, `Restored`; see the header of the script |
+
+## Known limitations
+
+- No authentication; the API is for local use over HTTP.
+- A connection lost during commit was not forced in T01 to T08. The unknown-outcome handling is described in [docs/architecture.md](docs/architecture.md).
+- Overdue views, maintenance, retirement and other later use cases are not implemented.
+- `DatabaseSeeder` remains in Infrastructure but no application calls it now.
 
 ---
+
+# History: Laboratory Activities 1 to 4
+
+> The sections below record earlier stages. Their run, configuration and architecture instructions are **superseded** by the Lab 5 sections above. In particular, the desktop app no longer references Application, Infrastructure, EF Core or PostgreSQL.
 
 # Part 1 — Laboratory Activity 1 (Architecture Foundation)
 

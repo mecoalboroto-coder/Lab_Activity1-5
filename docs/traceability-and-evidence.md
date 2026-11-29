@@ -1,5 +1,7 @@
 # Traceability and Evidence — Laboratory Activity 4
 
+> Historical Lab 4 record. The Lab 5 matrix is in [lab5-traceability.md](lab5-traceability.md).
+
 Evidence files are in [`docs/evidence`](evidence). Every database readback used a fresh `psql` connection, separate from the application. Status key: **Captured** = shown in the evidence; **Partial** = some scenarios shown, the rest listed as remaining.
 
 ## 1. Use case to implementation to acceptance
