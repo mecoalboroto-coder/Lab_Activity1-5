@@ -26,4 +26,12 @@
     <ProjectReference Include="..\..\src\EquipmentBorrowing.Api\EquipmentBorrowing.Api.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The desktop's HTTP client, compiled from its original files (no Avalonia, no database types). -->
+    <Compile Include="..\..\src\EquipmentBorrowing.Desktop\Http\ApiResult.cs" Link="DesktopClient\ApiResult.cs" />
+    <Compile Include="..\..\src\EquipmentBorrowing.Desktop\Http\CampusApiClient.cs" Link="DesktopClient\CampusApiClient.cs" />
+    <Compile Include="..\..\src\EquipmentBorrowing.Desktop\Models\ApiModels.cs" Link="DesktopClient\Models\ApiModels.cs" />
+  </ItemGroup>
+
 </Project>
+
