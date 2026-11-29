@@ -1,20 +1,18 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
-using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Desktop.Http;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class EquipmentManagementViewModel : ViewModelBase
 {
-    private readonly IEquipmentRepository _repository;
-    private readonly EquipmentManagementService _service;
+    private readonly CampusApiClient _api;
     private List<Equipment> _all = new();
     private bool _suppressFill;
 
@@ -47,12 +45,14 @@ public partial class EquipmentManagementViewModel : ViewModelBase
     [ObservableProperty]
     private string emptyMessage = string.Empty;
 
+    [ObservableProperty]
+    private string? loadError;
+
     public event EventHandler? EquipmentChanged;
 
-    public EquipmentManagementViewModel(IEquipmentRepository repository, EquipmentManagementService service)
+    public EquipmentManagementViewModel(CampusApiClient api)
     {
-        _repository = repository;
-        _service = service;
+        _api = api;
     }
 
     partial void OnSelectedItemChanged(Equipment? value)
@@ -67,31 +67,26 @@ public partial class EquipmentManagementViewModel : ViewModelBase
     private async Task LoadAsync()
     {
         IsLoading = true;
+        var result = await _api.GetEquipmentAsync();
+        IsLoading = false;
 
-        try
+        if (!result.Success)
         {
-            var items = await _repository.GetAllAsync();
-            _all = items.ToList();
-            ApplyFilter();
+            LoadError = LoadFailure(result.Message, _all.Count > 0);
+            return;
+        }
 
-            if (IsError)
-                SetStatus(null, false);
-        }
-        catch (Exception)
-        {
-            SetStatus("Could not load equipment from the database. Check that PostgreSQL is running, then press Refresh.", true);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        LoadError = null;
+        _all = result.Value!;
+        ApplyFilter();
     }
 
     [RelayCommand]
     private async Task RegisterAsync()
     {
-        var result = await _service.RegisterAsync(Identifier, ItemName, Description);
-        await CompleteAsync(result);
+        SetStatus(null, false);
+        var result = await _api.CreateEquipmentAsync(Identifier, ItemName, OptionalDescription());
+        await CompleteAsync(result, $"Registered equipment '{result.Value?.Name}' as available.");
     }
 
     [RelayCommand]
@@ -103,8 +98,9 @@ public partial class EquipmentManagementViewModel : ViewModelBase
             return;
         }
 
-        var result = await _service.UpdateAsync(SelectedItem.Id, Identifier, ItemName, Description);
-        await CompleteAsync(result);
+        SetStatus(null, false);
+        var result = await _api.UpdateEquipmentAsync(SelectedItem.Id, Identifier, ItemName, OptionalDescription());
+        await CompleteAsync(result, $"Updated equipment '{result.Value?.Name}'.");
     }
 
     [RelayCommand]
@@ -117,22 +113,29 @@ public partial class EquipmentManagementViewModel : ViewModelBase
         SetStatus(null, false);
     }
 
-    private async Task CompleteAsync(OperationResult<Equipment> result)
+    private async Task CompleteAsync(ApiResult<Equipment> result, string successMessage)
     {
         await LoadAsync();
 
-        if (result.Success && result.Value is not null)
+        if (result.Success)
         {
-            var match = Items.FirstOrDefault(e => e.Id == result.Value.Id);
+            var match = Items.FirstOrDefault(e => e.Id == result.Value!.Id);
             SelectedItem = match;
             if (match is not null)
                 FillForm(match);
 
-            EquipmentChanged?.Invoke(this, EventArgs.Empty);
+            SetStatus(successMessage, false);
+        }
+        else
+        {
+            SetStatus(ChangeFailure(result.Error, result.Message, LoadError is null), true);
         }
 
-        SetStatus(result.Message, !result.Success);
+        if (ShouldRefreshOthers(result.Error))
+            EquipmentChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private string? OptionalDescription() => string.IsNullOrWhiteSpace(Description) ? null : Description;
 
     private void ApplyFilter()
     {

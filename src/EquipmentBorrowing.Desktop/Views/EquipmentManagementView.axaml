@@ -1,7 +1,7 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EquipmentBorrowing.Desktop.ViewModels"
-             xmlns:models="using:EquipmentBorrowing.Domain"
+             xmlns:models="using:EquipmentBorrowing.Desktop.Models"
              xmlns:conv="using:EquipmentBorrowing.Desktop.Converters"
              x:Class="EquipmentBorrowing.Desktop.Views.EquipmentManagementView"
              x:DataType="vm:EquipmentManagementViewModel">
@@ -24,6 +24,10 @@
 
             <StackPanel Grid.Row="1" Margin="0,8,0,0">
                 <TextBlock Text="Loading equipment..." IsVisible="{Binding IsLoading}" />
+                <TextBlock Text="{Binding LoadError}"
+                           IsVisible="{Binding LoadError, Converter={x:Static conv:StringNotEmptyConverter.Instance}}"
+                           Foreground="IndianRed"
+                           TextWrapping="Wrap" />
                 <TextBlock Text="{Binding EmptyMessage}"
                            IsVisible="{Binding EmptyMessage, Converter={x:Static conv:StringNotEmptyConverter.Instance}}" />
             </StackPanel>

@@ -5,11 +5,22 @@
              x:Class="EquipmentBorrowing.Desktop.Views.BorrowingsView"
              x:DataType="vm:BorrowingsViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-        <TextBlock Grid.Row="0" Text="Active Borrowings" Classes="SectionTitle" />
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Text="Active Borrowings" Classes="SectionTitle" />
+            <Button Grid.Column="1" Content="Refresh" Command="{Binding LoadCommand}" />
+        </Grid>
 
-        <ListBox Grid.Row="1"
+        <StackPanel Grid.Row="1" Margin="0,4,0,0">
+            <TextBlock Text="Loading..." IsVisible="{Binding IsLoading}" />
+            <TextBlock Text="{Binding LoadError}"
+                       IsVisible="{Binding LoadError, Converter={x:Static conv:StringNotEmptyConverter.Instance}}"
+                       Foreground="IndianRed"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ListBox Grid.Row="2"
                  ItemsSource="{Binding ActiveBorrowings}"
                  SelectedItem="{Binding SelectedBorrowing}"
                  Margin="0,8,0,8">
@@ -29,7 +40,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="2" Spacing="8">
+        <StackPanel Grid.Row="3" Spacing="8">
             <Button Content="Return Equipment"
                     Command="{Binding ReturnCommand}"
                     Classes="PrimaryButton"

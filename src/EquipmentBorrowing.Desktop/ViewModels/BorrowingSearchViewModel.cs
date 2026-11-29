@@ -1,16 +1,19 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
+using EquipmentBorrowing.Desktop.Http;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class BorrowingSearchViewModel : ViewModelBase
 {
-    private readonly BorrowingHistoryService _history;
+    private static readonly string[] StatusValues = { "All", "Active", "Returned" };
+    private static readonly string[] SortValues = { "borrowedDate", "expectedReturnDate" };
+    private static readonly string[] DirectionValues = { "desc", "asc" };
+
+    private readonly CampusApiClient _api;
     private int _version;
     private bool _suppress;
 
@@ -47,9 +50,9 @@ public partial class BorrowingSearchViewModel : ViewModelBase
     [ObservableProperty]
     private string resultSummary = string.Empty;
 
-    public BorrowingSearchViewModel(BorrowingHistoryService history)
+    public BorrowingSearchViewModel(CampusApiClient api)
     {
-        _history = history;
+        _api = api;
     }
 
     partial void OnSearchTextChanged(string value) => Trigger(300);
@@ -102,13 +105,11 @@ public partial class BorrowingSearchViewModel : ViewModelBase
         IsLoading = true;
         SetStatus(null, false);
 
-        var criteria = new BorrowingSearchCriteria(
-            SearchText,
-            (BorrowingStatusFilter)StatusIndex,
-            (BorrowingSortField)SortIndex,
-            DirectionIndex == 0);
-
-        var result = await _history.SearchAsync(criteria);
+        var result = await _api.SearchBorrowingsAsync(
+            SearchText.Trim(),
+            StatusValues[Math.Max(StatusIndex, 0)],
+            SortValues[Math.Max(SortIndex, 0)],
+            DirectionValues[Math.Max(DirectionIndex, 0)]);
 
         if (version != _version)
             return;
@@ -116,7 +117,7 @@ public partial class BorrowingSearchViewModel : ViewModelBase
         IsLoading = false;
         Rows.Clear();
 
-        if (result.State != QueryState.Loaded)
+        if (!result.Success)
         {
             EmptyMessage = string.Empty;
             ResultSummary = string.Empty;
@@ -124,7 +125,7 @@ public partial class BorrowingSearchViewModel : ViewModelBase
             return;
         }
 
-        foreach (var borrowing in result.Items)
+        foreach (var borrowing in result.Value!)
             Rows.Add(HistoryRow.From(borrowing));
 
         EmptyMessage = Rows.Count == 0 ? "No borrowings match your criteria." : string.Empty;

@@ -1,20 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
-using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Desktop.Http;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class MultiCheckoutViewModel : ViewModelBase
 {
-    private readonly IStudentRepository _students;
-    private readonly IEquipmentRepository _equipment;
-    private readonly MultiCheckoutService _service;
+    private readonly CampusApiClient _api;
 
     public ObservableCollection<Student> Students { get; } = new();
     public ObservableCollection<SelectableEquipment> Items { get; } = new();
@@ -40,57 +37,53 @@ public partial class MultiCheckoutViewModel : ViewModelBase
     [ObservableProperty]
     private string emptyMessage = string.Empty;
 
+    [ObservableProperty]
+    private string? loadError;
+
     public event EventHandler? CheckoutCompleted;
 
-    public MultiCheckoutViewModel(
-        IStudentRepository students,
-        IEquipmentRepository equipment,
-        MultiCheckoutService service)
+    public MultiCheckoutViewModel(CampusApiClient api)
     {
-        _students = students;
-        _equipment = equipment;
-        _service = service;
+        _api = api;
     }
 
     [RelayCommand]
     private async Task LoadAsync()
     {
         IsLoading = true;
+        var students = await _api.GetStudentsAsync();
+        var available = await _api.GetAvailableEquipmentAsync();
+        IsLoading = false;
+
+        if (!students.Success || !available.Success)
+        {
+            var message = students.Success ? available.Message : students.Message;
+            LoadError = LoadFailure(message, Items.Count > 0);
+            return;
+        }
+
+        LoadError = null;
 
         var keptStudentId = SelectedStudent?.Id;
         var keptItemIds = Items.Where(i => i.IsSelected).Select(i => i.Item.Id).ToHashSet();
 
-        try
+        Students.Clear();
+        foreach (var student in students.Value!)
+            Students.Add(student);
+
+        SelectedStudent = Students.FirstOrDefault(s => s.Id == keptStudentId);
+
+        Items.Clear();
+        foreach (var item in available.Value!)
         {
-            var students = await _students.GetAllAsync();
-            var available = await _equipment.GetAvailableAsync();
-
-            Students.Clear();
-            foreach (var student in students)
-                Students.Add(student);
-
-            SelectedStudent = keptStudentId is null ? null : Students.FirstOrDefault(s => s.Id == keptStudentId);
-
-            Items.Clear();
-            foreach (var item in available)
+            Items.Add(new SelectableEquipment(item, UpdateCount)
             {
-                Items.Add(new SelectableEquipment(item, UpdateCount)
-                {
-                    IsSelected = keptItemIds.Contains(item.Id)
-                });
-            }
+                IsSelected = keptItemIds.Contains(item.Id)
+            });
+        }
 
-            UpdateCount();
-            EmptyMessage = Items.Count == 0 ? "No equipment is currently available." : string.Empty;
-        }
-        catch (Exception)
-        {
-            SetStatus("Could not load data from the database. Check that PostgreSQL is running, then press Refresh.", true);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        UpdateCount();
+        EmptyMessage = Items.Count == 0 ? "No equipment is currently available." : string.Empty;
     }
 
     [RelayCommand]
@@ -112,21 +105,19 @@ public partial class MultiCheckoutViewModel : ViewModelBase
         var date = DateOnly.FromDateTime(ExpectedReturnDate.Value.DateTime);
         var studentName = SelectedStudent.Name;
 
-        var result = await _service.CheckoutAsync(SelectedStudent.Id, ids, date);
+        SetStatus(null, false);
+
+        var result = await _api.CheckoutAsync(SelectedStudent.Id, ids, date);
 
         await LoadAsync();
 
         if (result.Success)
-        {
-            SetStatus($"Checked out {result.Borrowings.Count} items for {studentName}.", false);
-            CheckoutCompleted?.Invoke(this, EventArgs.Empty);
-        }
+            SetStatus($"Checked out {result.Value!.Borrowings.Count} items for {studentName}.", false);
         else
-        {
-            SetStatus(result.FailureReason ?? "The checkout could not be completed.", true);
-            if (result.OutcomeUnknown)
-                CheckoutCompleted?.Invoke(this, EventArgs.Empty);
-        }
+            SetStatus(ChangeFailure(result.Error, result.Message, LoadError is null), true);
+
+        if (ShouldRefreshOthers(result.Error))
+            CheckoutCompleted?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateCount() => SelectedCount = Items.Count(i => i.IsSelected);

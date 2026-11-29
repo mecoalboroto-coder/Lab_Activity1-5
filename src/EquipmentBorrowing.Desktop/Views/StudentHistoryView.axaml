@@ -1,7 +1,7 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EquipmentBorrowing.Desktop.ViewModels"
-             xmlns:models="using:EquipmentBorrowing.Domain"
+             xmlns:models="using:EquipmentBorrowing.Desktop.Models"
              xmlns:conv="using:EquipmentBorrowing.Desktop.Converters"
              x:Class="EquipmentBorrowing.Desktop.Views.StudentHistoryView"
              x:DataType="vm:StudentHistoryViewModel">

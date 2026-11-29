@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using CommunityToolkit.Mvvm.ComponentModel;
-using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 

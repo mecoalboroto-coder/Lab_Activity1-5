@@ -1,17 +1,16 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
+using EquipmentBorrowing.Desktop.Http;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class BorrowingsViewModel : ViewModelBase
 {
-    private readonly IBorrowingRepository _borrowingRepository;
-    private readonly ReturnEquipmentService _returnEquipmentService;
+    private readonly CampusApiClient _api;
 
     public ObservableCollection<BorrowingDisplayItem> ActiveBorrowings { get; } = new();
 
@@ -24,60 +23,82 @@ public partial class BorrowingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool isError;
 
+    [ObservableProperty]
+    private bool isLoading;
+
+    [ObservableProperty]
+    private string? loadError;
+
     public event EventHandler? ReturnCompleted;
 
-    public BorrowingsViewModel(
-        IBorrowingRepository borrowingRepository,
-        ReturnEquipmentService returnEquipmentService)
+    public BorrowingsViewModel(CampusApiClient api)
     {
-        _borrowingRepository = borrowingRepository;
-        _returnEquipmentService = returnEquipmentService;
+        _api = api;
     }
 
     [RelayCommand]
     private async Task LoadAsync()
     {
-        var active = await _borrowingRepository.GetActiveAsync();
+        IsLoading = true;
+        var result = await _api.GetActiveBorrowingsAsync();
+        IsLoading = false;
+
+        if (!result.Success)
+        {
+            LoadError = LoadFailure(result.Message, ActiveBorrowings.Count > 0);
+            return;
+        }
+
+        LoadError = null;
+        var keptId = SelectedBorrowing?.BorrowingId;
 
         ActiveBorrowings.Clear();
-        foreach (var borrowing in active)
+        foreach (var borrowing in result.Value!)
         {
             ActiveBorrowings.Add(new BorrowingDisplayItem
             {
                 BorrowingId = borrowing.Id,
-                StudentName = borrowing.Student?.Name ?? $"Student {borrowing.StudentId}",
-                EquipmentName = borrowing.Equipment?.Name ?? $"Equipment {borrowing.EquipmentId}",
-                DateBorrowed = borrowing.DateBorrowed,
+                StudentName = borrowing.StudentName ?? $"Student {borrowing.StudentId}",
+                EquipmentName = borrowing.EquipmentName ?? $"Equipment {borrowing.EquipmentId}",
+                DateBorrowed = borrowing.BorrowedDate,
                 ExpectedReturnDate = borrowing.ExpectedReturnDate
             });
         }
+
+        SelectedBorrowing = ActiveBorrowings.FirstOrDefault(b => b.BorrowingId == keptId);
     }
 
     [RelayCommand]
     private async Task ReturnAsync()
     {
-        if (SelectedBorrowing is null)
+        var selected = SelectedBorrowing;
+        if (selected is null)
         {
             SetStatus("Please select a borrowing to return.", isError: true);
             return;
         }
 
-        var result = await _returnEquipmentService.ReturnAsync(SelectedBorrowing.BorrowingId);
+        SetStatus(null, isError: false);
+
+        var result = await _api.ReturnAsync(selected.BorrowingId);
+
+        await LoadAsync();
 
         if (result.Success)
         {
-            SetStatus($"Returned '{SelectedBorrowing.EquipmentName}'.", isError: false);
             SelectedBorrowing = null;
-            await LoadAsync();
-            ReturnCompleted?.Invoke(this, EventArgs.Empty);
+            SetStatus($"Returned '{selected.EquipmentName}'.", isError: false);
         }
         else
         {
-            SetStatus(result.FailureReason ?? "The return request could not be completed.", isError: true);
+            SetStatus(ChangeFailure(result.Error, result.Message, LoadError is null), isError: true);
         }
+
+        if (ShouldRefreshOthers(result.Error))
+            ReturnCompleted?.Invoke(this, EventArgs.Empty);
     }
 
-    private void SetStatus(string message, bool isError)
+    private void SetStatus(string? message, bool isError)
     {
         StatusMessage = message;
         IsError = isError;

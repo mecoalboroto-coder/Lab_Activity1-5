@@ -1,22 +1,18 @@
-﻿using System;
-using System.Threading.Tasks;
+using System;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
+using EquipmentBorrowing.Desktop.Http;
 using EquipmentBorrowing.Desktop.ViewModels;
-using EquipmentBorrowing.Desktop.Views;
-using EquipmentBorrowing.Infrastructure.Persistence;
-using EquipmentBorrowing.Infrastructure.Repositories;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EquipmentBorrowing.Desktop;
 
 public partial class App : Avalonia.Application
 {
+    private const string DefaultApiUrl = "http://localhost:5171";
+
     public static IServiceProvider Services { get; private set; } = null!;
 
     public override void Initialize()
@@ -27,10 +23,8 @@ public partial class App : Avalonia.Application
     public override void OnFrameworkInitializationCompleted()
     {
         var services = new ServiceCollection();
-        ConfigureServices(services, ResolveConnectionString());
+        ConfigureServices(services, ResolveApiBaseAddress());
         Services = services.BuildServiceProvider();
-
-        ApplyMigrationsAndSeedData();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
@@ -44,36 +38,23 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static string ResolveConnectionString()
+    private static Uri ResolveApiBaseAddress()
     {
-        var configuration = new ConfigurationBuilder()
-            .AddUserSecrets<App>(optional: true)
-            .AddEnvironmentVariables()
-            .Build();
+        var url = Environment.GetEnvironmentVariable("EQUIPMENT_BORROWING_API_URL");
+        if (string.IsNullOrWhiteSpace(url))
+            url = DefaultApiUrl;
 
-        return configuration.GetConnectionString("Default")
-            ?? throw new InvalidOperationException(
-                "Connection string 'ConnectionStrings:Default' is not configured. See the README.");
+        return new Uri(url.TrimEnd('/') + "/api/v1/");
     }
 
-    private static void ConfigureServices(IServiceCollection services, string connectionString)
+    private static void ConfigureServices(IServiceCollection services, Uri apiBaseAddress)
     {
-        services.AddDbContextFactory<EquipmentBorrowingDbContext>(options =>
-            options.UseNpgsql(connectionString));
-
-        services.AddSingleton<IStudentRepository, EfStudentRepository>();
-        services.AddSingleton<IEquipmentRepository, EfEquipmentRepository>();
-        services.AddSingleton<IBorrowingRepository, EfBorrowingRepository>();
-        services.AddSingleton<IBorrowingTransactions, EfBorrowingTransactions>();
-        services.AddSingleton<IFailureInjector, EnvironmentFailureInjector>();
-        services.AddSingleton<IBorrowingQueries, EfBorrowingQueries>();
-
-        services.AddTransient<BorrowEquipmentService>();
-        services.AddTransient<ReturnEquipmentService>();
-        services.AddTransient<MultiCheckoutService>();
-        services.AddTransient<BorrowingHistoryService>();
-        services.AddTransient<StudentManagementService>();
-        services.AddTransient<EquipmentManagementService>();
+        services.AddSingleton(new HttpClient
+        {
+            BaseAddress = apiBaseAddress,
+            Timeout = TimeSpan.FromSeconds(15)
+        });
+        services.AddSingleton<CampusApiClient>();
 
         services.AddTransient<EquipmentViewModel>();
         services.AddTransient<BorrowingsViewModel>();
@@ -85,22 +66,4 @@ public partial class App : Avalonia.Application
         services.AddTransient<BorrowingSearchViewModel>();
         services.AddSingleton<MainWindowViewModel>();
     }
-
-    private static void ApplyMigrationsAndSeedData()
-    {
-        Task.Run(async () =>
-        {
-            var dbContextFactory = Services.GetRequiredService<IDbContextFactory<EquipmentBorrowingDbContext>>();
-
-            await using var context = await dbContextFactory.CreateDbContextAsync();
-            await context.Database.MigrateAsync();
-            await DatabaseSeeder.SeedAsync(context);
-        }).GetAwaiter().GetResult();
-    }
 }
-
-
-
-
-
-

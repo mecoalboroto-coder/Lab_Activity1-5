@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
@@ -80,19 +80,39 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowEquipment() => CurrentViewModel = _equipmentViewModel;
+    private void ShowEquipment()
+    {
+        CurrentViewModel = _equipmentViewModel;
+        _ = _equipmentViewModel.LoadCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
-    private void ShowBorrowings() => CurrentViewModel = _borrowingsViewModel;
+    private void ShowBorrowings()
+    {
+        CurrentViewModel = _borrowingsViewModel;
+        _ = _borrowingsViewModel.LoadCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
-    private void ShowStudents() => CurrentViewModel = _studentsViewModel;
+    private void ShowStudents()
+    {
+        CurrentViewModel = _studentsViewModel;
+        _ = _studentsViewModel.LoadCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
-    private void ShowManageEquipment() => CurrentViewModel = _equipmentManagementViewModel;
+    private void ShowManageEquipment()
+    {
+        CurrentViewModel = _equipmentManagementViewModel;
+        _ = _equipmentManagementViewModel.LoadCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
-    private void ShowMultiCheckout() => CurrentViewModel = _multiCheckoutViewModel;
+    private void ShowMultiCheckout()
+    {
+        CurrentViewModel = _multiCheckoutViewModel;
+        _ = _multiCheckoutViewModel.LoadCommand.ExecuteAsync(null);
+    }
 
     [RelayCommand]
     private void ShowEquipmentHistory()

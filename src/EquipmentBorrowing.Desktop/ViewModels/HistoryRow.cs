@@ -1,5 +1,5 @@
-﻿using System;
-using EquipmentBorrowing.Domain;
+using System;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
@@ -22,13 +22,13 @@ public sealed class HistoryRow
     public static HistoryRow From(Borrowing b) => new()
     {
         BorrowingId = b.Id,
-        StudentName = b.Student?.Name ?? $"Student {b.StudentId}",
-        StudentNumber = b.Student?.StudentNumber ?? string.Empty,
-        EquipmentName = b.Equipment?.Name ?? $"Equipment {b.EquipmentId}",
-        EquipmentIdentifier = b.Equipment?.Identifier ?? string.Empty,
-        DateBorrowed = b.DateBorrowed,
+        StudentName = b.StudentName ?? $"Student {b.StudentId}",
+        StudentNumber = b.StudentNumber ?? string.Empty,
+        EquipmentName = b.EquipmentName ?? $"Equipment {b.EquipmentId}",
+        EquipmentIdentifier = b.EquipmentCode ?? string.Empty,
+        DateBorrowed = b.BorrowedDate,
         ExpectedReturnDate = b.ExpectedReturnDate,
-        ReturnedAt = b.ReturnedAt,
-        Status = b.Status.ToString()
+        ReturnedAt = b.ReturnedDate,
+        Status = b.Status
     };
 }

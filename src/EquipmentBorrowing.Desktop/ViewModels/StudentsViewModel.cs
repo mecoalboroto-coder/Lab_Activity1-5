@@ -1,20 +1,18 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
-using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Desktop.Http;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class StudentsViewModel : ViewModelBase
 {
-    private readonly IStudentRepository _repository;
-    private readonly StudentManagementService _service;
+    private readonly CampusApiClient _api;
     private List<Student> _all = new();
     private bool _suppressFill;
 
@@ -47,12 +45,14 @@ public partial class StudentsViewModel : ViewModelBase
     [ObservableProperty]
     private string emptyMessage = string.Empty;
 
+    [ObservableProperty]
+    private string? loadError;
+
     public event EventHandler? StudentsChanged;
 
-    public StudentsViewModel(IStudentRepository repository, StudentManagementService service)
+    public StudentsViewModel(CampusApiClient api)
     {
-        _repository = repository;
-        _service = service;
+        _api = api;
     }
 
     partial void OnSelectedStudentChanged(Student? value)
@@ -67,31 +67,26 @@ public partial class StudentsViewModel : ViewModelBase
     private async Task LoadAsync()
     {
         IsLoading = true;
+        var result = await _api.GetStudentsAsync();
+        IsLoading = false;
 
-        try
+        if (!result.Success)
         {
-            var students = await _repository.GetAllAsync();
-            _all = students.ToList();
-            ApplyFilter();
+            LoadError = LoadFailure(result.Message, _all.Count > 0);
+            return;
+        }
 
-            if (IsError)
-                SetStatus(null, false);
-        }
-        catch (Exception)
-        {
-            SetStatus("Could not load students from the database. Check that PostgreSQL is running, then press Refresh.", true);
-        }
-        finally
-        {
-            IsLoading = false;
-        }
+        LoadError = null;
+        _all = result.Value!;
+        ApplyFilter();
     }
 
     [RelayCommand]
     private async Task RegisterAsync()
     {
-        var result = await _service.RegisterAsync(StudentNumber, FullName, Contact);
-        await CompleteAsync(result);
+        SetStatus(null, false);
+        var result = await _api.CreateStudentAsync(StudentNumber, FullName, OptionalContact());
+        await CompleteAsync(result, $"Registered student '{result.Value?.Name}'.");
     }
 
     [RelayCommand]
@@ -103,8 +98,9 @@ public partial class StudentsViewModel : ViewModelBase
             return;
         }
 
-        var result = await _service.UpdateAsync(SelectedStudent.Id, StudentNumber, FullName, Contact);
-        await CompleteAsync(result);
+        SetStatus(null, false);
+        var result = await _api.UpdateStudentAsync(SelectedStudent.Id, StudentNumber, FullName, OptionalContact());
+        await CompleteAsync(result, $"Updated student '{result.Value?.Name}'.");
     }
 
     [RelayCommand]
@@ -131,26 +127,39 @@ public partial class StudentsViewModel : ViewModelBase
             return;
         }
 
-        var result = await _service.SetEligibilityAsync(SelectedStudent.Id, allowed);
-        await CompleteAsync(result);
+        var alreadySet = SelectedStudent.IsAllowedToBorrow == allowed;
+        SetStatus(null, false);
+
+        var result = await _api.SetEligibilityAsync(SelectedStudent.Id, allowed);
+
+        var state = allowed ? "permitted to borrow" : "restricted from borrowing";
+        var verb = alreadySet ? "is already" : "is now";
+        await CompleteAsync(result, $"'{result.Value?.Name}' {verb} {state}.");
     }
 
-    private async Task CompleteAsync(OperationResult<Student> result)
+    private async Task CompleteAsync(ApiResult<Student> result, string successMessage)
     {
         await LoadAsync();
 
-        if (result.Success && result.Value is not null)
+        if (result.Success)
         {
-            var match = Students.FirstOrDefault(s => s.Id == result.Value.Id);
+            var match = Students.FirstOrDefault(s => s.Id == result.Value!.Id);
             SelectedStudent = match;
             if (match is not null)
                 FillForm(match);
 
-            StudentsChanged?.Invoke(this, EventArgs.Empty);
+            SetStatus(successMessage, false);
+        }
+        else
+        {
+            SetStatus(ChangeFailure(result.Error, result.Message, LoadError is null), true);
         }
 
-        SetStatus(result.Message, !result.Success);
+        if (ShouldRefreshOthers(result.Error))
+            StudentsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private string? OptionalContact() => string.IsNullOrWhiteSpace(Contact) ? null : Contact;
 
     private void ApplyFilter()
     {

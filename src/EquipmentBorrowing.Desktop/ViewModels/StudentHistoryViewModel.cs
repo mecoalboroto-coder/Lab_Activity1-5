@@ -1,19 +1,17 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using EquipmentBorrowing.Application.Interfaces;
-using EquipmentBorrowing.Application.Services;
-using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Desktop.Http;
+using EquipmentBorrowing.Desktop.Models;
 
 namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public partial class StudentHistoryViewModel : ViewModelBase
 {
-    private readonly IStudentRepository _students;
-    private readonly BorrowingHistoryService _history;
+    private readonly CampusApiClient _api;
     private int _loadVersion;
 
     public ObservableCollection<Student> Students { get; } = new();
@@ -34,10 +32,9 @@ public partial class StudentHistoryViewModel : ViewModelBase
     [ObservableProperty]
     private string emptyMessage = "Select a student to view their borrowing history.";
 
-    public StudentHistoryViewModel(IStudentRepository students, BorrowingHistoryService history)
+    public StudentHistoryViewModel(CampusApiClient api)
     {
-        _students = students;
-        _history = history;
+        _api = api;
     }
 
     partial void OnSelectedStudentChanged(Student? value) => _ = LoadHistoryAsync();
@@ -45,25 +42,25 @@ public partial class StudentHistoryViewModel : ViewModelBase
     [RelayCommand]
     private async Task RefreshAsync()
     {
+        var result = await _api.GetStudentsAsync();
+
+        if (!result.Success)
+        {
+            SetStatus(LoadFailure(result.Message, Students.Count > 0), true);
+            return;
+        }
+
         var keptId = SelectedStudent?.Id;
+        SetStatus(null, false);
 
-        try
-        {
-            var all = await _students.GetAllAsync();
+        Students.Clear();
+        foreach (var entry in result.Value!)
+            Students.Add(entry);
 
-            Students.Clear();
-            foreach (var student in all)
-                Students.Add(student);
+        SelectedStudent = Students.FirstOrDefault(x => x.Id == keptId);
 
-            SelectedStudent = keptId is null ? null : Students.FirstOrDefault(s => s.Id == keptId);
-
-            if (keptId is not null && SelectedStudent is null)
-                SetStatus("The selected student no longer exists. Please select another student.", true);
-        }
-        catch (Exception)
-        {
-            SetStatus("Could not load students. Check that PostgreSQL is running, then press Refresh.", true);
-        }
+        if (keptId is not null && SelectedStudent is null)
+            SetStatus("The selected student no longer exists. Please select another student.", true);
     }
 
     private async Task LoadHistoryAsync()
@@ -84,20 +81,20 @@ public partial class StudentHistoryViewModel : ViewModelBase
         IsLoading = true;
         EmptyMessage = string.Empty;
 
-        var result = await _history.ForStudentAsync(student.Id);
+        var result = await _api.GetStudentBorrowingsAsync(student.Id);
 
         if (version != _loadVersion)
             return;
 
         IsLoading = false;
 
-        if (result.State != QueryState.Loaded)
+        if (!result.Success)
         {
             SetStatus(result.Message, true);
             return;
         }
 
-        foreach (var borrowing in result.Items)
+        foreach (var borrowing in result.Value!)
             Rows.Add(HistoryRow.From(borrowing));
 
         EmptyMessage = Rows.Count == 0 ? $"{student.Name} has no borrowing history." : string.Empty;

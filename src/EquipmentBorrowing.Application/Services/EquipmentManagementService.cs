@@ -12,7 +12,7 @@ public class EquipmentManagementService
         "The connection was lost while saving, so the result is unknown. " +
         "The request was not retried. Refresh and check the equipment record before trying again.";
 
-    private const string MissingMessage = "That item no longer exists. The list has been refreshed.";
+    private const string MissingMessage = "That item no longer exists.";
 
     private readonly IEquipmentRepository _equipment;
 

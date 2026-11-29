@@ -12,7 +12,7 @@ public class StudentManagementService
         "The connection was lost while saving, so the result is unknown. " +
         "The request was not retried. Refresh and check the student record before trying again.";
 
-    private const string MissingMessage = "That student no longer exists. The list has been refreshed.";
+    private const string MissingMessage = "That student no longer exists.";
 
     private readonly IStudentRepository _students;
 

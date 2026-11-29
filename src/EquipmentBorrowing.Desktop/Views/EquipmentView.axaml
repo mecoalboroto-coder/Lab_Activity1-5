@@ -1,16 +1,25 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:EquipmentBorrowing.Desktop.ViewModels"
-             xmlns:models="using:EquipmentBorrowing.Domain"
+             xmlns:models="using:EquipmentBorrowing.Desktop.Models"
              xmlns:conv="using:EquipmentBorrowing.Desktop.Converters"
              x:Class="EquipmentBorrowing.Desktop.Views.EquipmentView"
              x:DataType="vm:EquipmentViewModel">
 
-    <Grid ColumnDefinitions="2*,1*" RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="2*,1*" RowDefinitions="Auto,Auto,*">
 
-        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Equipment" Classes="SectionTitle" />
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="Equipment" Classes="SectionTitle" />
+        <Button Grid.Row="0" Grid.Column="1" Content="Refresh" Command="{Binding LoadCommand}" HorizontalAlignment="Right" />
 
-        <ListBox Grid.Row="1" Grid.Column="0"
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,4,0,0">
+            <TextBlock Text="Loading..." IsVisible="{Binding IsLoading}" />
+            <TextBlock Text="{Binding LoadError}"
+                       IsVisible="{Binding LoadError, Converter={x:Static conv:StringNotEmptyConverter.Instance}}"
+                       Foreground="IndianRed"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <ListBox Grid.Row="2" Grid.Column="0"
                  ItemsSource="{Binding EquipmentItems}"
                  SelectedItem="{Binding SelectedEquipment}"
                  Margin="0,8,16,0">
@@ -30,7 +39,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <Border Grid.Row="1" Grid.Column="1" Classes="FormPanel">
+        <Border Grid.Row="2" Grid.Column="1" Classes="FormPanel">
             <StackPanel Spacing="12">
                 <TextBlock Text="Borrow Equipment" Classes="FormTitle" />
 

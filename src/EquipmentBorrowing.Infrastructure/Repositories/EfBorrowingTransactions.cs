@@ -17,7 +17,7 @@ public class EfBorrowingTransactions : IBorrowingTransactions
         "The database operation failed and no changes were saved. Please try again.";
 
     private const string ConflictMessage =
-        "Another change conflicted with this request, so nothing was saved. The data has been refreshed.";
+        "Another change conflicted with this request, so nothing was saved.";
 
     private readonly IDbContextFactory<EquipmentBorrowingDbContext> _dbContextFactory;
     private readonly IFailureInjector _failureInjector;
@@ -115,7 +115,7 @@ public class EfBorrowingTransactions : IBorrowingTransactions
             if (borrowing is null)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                return ReturnResult.Failed($"Borrowing {borrowingId} was not found. The list has been refreshed.", FailureKind.NotFound);
+                return ReturnResult.Failed($"Borrowing {borrowingId} was not found.", FailureKind.NotFound);
             }
 
             if (borrowing.Status == BorrowingStatus.Returned)
