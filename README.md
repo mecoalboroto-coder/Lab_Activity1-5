@@ -2,7 +2,7 @@
 
 ITSD 81: Desktop Application Development, Laboratory Activities 1 to 5
 
-**Team:** Meco D. Alboroto (2023303263) and Ryan Osmena (2023303263)
+**Team:** Meco D. Alboroto (2023303263) and Ryan Osmena (2023301397)
 
 A Campus Equipment Borrowing System in C#/.NET. Since Laboratory Activity 5, an ASP.NET Core REST API sits over the application and PostgreSQL layers, and the Avalonia desktop app uses only that API.
 
@@ -104,6 +104,36 @@ dotnet test
 | `t07.ps1` | `-Part 1`, `-Part 2`, `-Part 3`; the desktop steps are done by hand |
 | `t08.ps1` | `-Step Setup`, `Down`, `BadDb`, `Restored`; see the header of the script |
 
+## 9. Lab 6 automated verification (ITSD81)
+
+Test project: `tests/EquipmentBorrowing.IntegrationTests` (xUnit, `Microsoft.AspNetCore.Mvc.Testing`, Npgsql). It starts the real ASP.NET Core API in-process and uses a real PostgreSQL database. 60 tests cover TC6-U01 to U09, U12 to U16 and E01 to E08 (automated part).
+
+**Setup (never commit the password):**
+
+```powershell
+$env:PGPASSWORD = "<your password>"
+$env:LAB6_TEST_DB = "Host=localhost;Port=5432;Database=equipment_borrowing_test;Username=postgres;Password=$env:PGPASSWORD"
+dotnet test tests\EquipmentBorrowing.IntegrationTests
+```
+
+- The database `equipment_borrowing_test` must exist and be migrated (see sections 1 to 3). The tests refuse to run against any other database name.
+- Fixture and reset: `scripts/reset-test-data.sql` runs before every test (S1 to S4, E1 to E7). The fixed date is D = 2026-11-10, set by the test factory.
+- Parallelism is disabled and each test resets the data, so there is no order dependency.
+- To list every test: add `--logger "console;verbosity=normal"`.
+
+**Records (docs/lab6/):** `test-run.txt` (full run: 60 passed, 0 failed), `execution-record.md`, `traceability.md`, `defect-log.md`, `manual-evidence.md`.
+
+**Manual checks:** MA6-01 (desktop responsiveness) and MA6-02 (independent API and synchronization) are recorded in `docs/lab6/manual-evidence.md`. The API restart for TC6-E08 was a supervised manual check, not an automated harness.
+
+**Limits of the test doubles and evidence:**
+- E04 replaces the failure injector to fail after the rows are written and before commit. It proves rollback for that one point only, not a crash during commit.
+- E07 uses an HTTP handler test double for transport failures. It proves the desktop client's handling and the absence of automatic retry. It does not prove a real network failure or an interrupted commit.
+- The 25 Lab 5 tests use in-memory repositories and are not evidence for PostgreSQL.
+- OpenAPI was compared with the routes at path level only.
+- UC-09 says "search each specified field", but the implementation does not search the equipment code. This ambiguity is recorded in `docs/lab6/defect-log.md` and was not changed.
+- The `src/EquipmentBorrowing.Desktop` HTTP client files are compiled into the test project from their original paths.
+
+Lab 5 baseline: tag `lab5-submitted` (commit 6ab5e53).
 ## Known limitations
 
 - No authentication; the API is for local use over HTTP.
@@ -457,7 +487,7 @@ change either.
 
 > **Note:** Part 3 above describes the earlier SQLite version, which Laboratory Activity 4 supersedes. The operational database is now **PostgreSQL** via Npgsql, and the schema was regenerated as a single new `InitialCreate` migration. SQLite is no longer supported (not required by the brief). `docs/database-diagram.png` is the earlier SQLite-era diagram; the current schema is shown by the `\d` evidence in `docs/evidence`.
 
-**Team:** Meco D. Alboroto, 2023303263 and Ryan Osmena, 2023303263 
+**Team:** Meco D. Alboroto, 2023303263 and Ryan Osmena, 2023301397 
 ## 4.1 Prerequisites
 
 - .NET SDK 8 or later (projects target `net8.0`; developed with SDK 10.0.400)
