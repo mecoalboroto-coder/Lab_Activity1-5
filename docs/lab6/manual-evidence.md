@@ -17,7 +17,7 @@ Note: an earlier API instance (process 9948) was found on port 5171, identified 
 
 ## MA6-02 Independent API and synchronization
 - API ran with no desktop process. `/swagger/v1/swagger.json` listed 11 paths: borrowings, borrowings/{id}, borrowings/{id}/return, checkout-requests, equipment, equipment/{id}, equipment/{id}/borrowings, students, students/{id}, students/{id}/borrowings, students/{id}/eligibility. These match the Lab 5 routes (path level only; methods, bodies and response codes were not compared).
-- Independent client: POST /students created id 6, ST-820 "Independent Client", isEligible true. After Refresh the desktop listed it (screenshots/ma602-*.png). Operator confirmed clicking Refresh.
+- Independent client: POST /students created id 6, ST-820 "Independent Client", isEligible true. After Refresh the desktop listed it (screenshot viewed during the session; not stored in the repository). Operator confirmed clicking Refresh.
 - Dependency inspection: no ProjectReference, Npgsql or EntityFramework in the Desktop csproj, and no .cs/.axaml file mentions Npgsql, DbContext or the Domain/Application/Infrastructure/Api namespaces. The desktop's CampusApiClient.cs, ApiResult.cs and Models/ApiModels.cs also compile inside the test project with no Avalonia or database types.
 Result: Passed (manual).
 
@@ -27,3 +27,4 @@ Result: Passed (manual).
 - Distinct handling: the unreachable message ("Cannot reach... No HTTP response") differs from the timeout message ("No response was received...").
 Limits: a stale red message was visible next to "Loading..." in one screenshot (cosmetic, cause not established). The moment the timeout message first appeared was not captured separately. Window A log lines near the lock were not checked.
 Result: Passed (manual).
+

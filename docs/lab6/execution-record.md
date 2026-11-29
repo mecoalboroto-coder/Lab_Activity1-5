@@ -28,9 +28,9 @@ Status is "Passed" only where the test ran in that run with its assertions enabl
 | TC6-E06 | TC6_E06_*.cs | 3 | Null clears optional fields, invalid/protected 400, duplicate 409 | As expected | Passed | None | n/a | test-run.txt |
 | TC6-E07 | TC6_E07_*.cs | 4 | Unreachable, safe 500, unknown outcome, no retry | As expected (simulated transport, see README limits) | Passed | None | n/a | test-run.txt |
 | TC6-E08 automated | TC6_E08_*.cs | 1 | Fresh connections after disposed contexts | As expected after test fix | Passed | D-002 | Column name corrected, retest 1/1, now in 60/60 | test-run.txt |
-| TC6-E08 restart | Supervised manual check, real API process on port 5171 | n/a | Same state after stop and restart | Returned borrowing 5 identical over HTTP and fresh psql after restart | Passed (manual) | None | n/a | docs/lab6/ (to be added) |
-| MA6-01 | Manual: desktop with API stopped and PostgreSQL table lock delay | n/a | Responsive UI, loading state, understandable unreachable handling | Unreachable message with old data kept, recovered after Refresh; "Loading..." seen, Students switched right away; 15 s client timeout message seen and cleared after Refresh | Passed (manual) | None | n/a | screenshots (to be added) |
-| MA6-02 | Manual: API alone, OpenAPI, cross-client, source inspection | n/a | Independent API, consistent OpenAPI, UI refreshes | API ran without the desktop; 11 OpenAPI paths match; ST-820 created via API appeared in desktop after Refresh; desktop has no database or server references | Passed (manual) | None | n/a | screenshots (to be added) |
+| TC6-E08 restart | Supervised manual check, real API process on port 5171 | n/a | Same state after stop and restart | Returned borrowing 5 identical over HTTP and fresh psql after restart | Passed (manual) | None | n/a | docs/lab6/manual-evidence.md |
+| MA6-01 | Manual: desktop with API stopped and PostgreSQL table lock delay | n/a | Responsive UI, loading state, understandable unreachable handling | Unreachable message with old data kept, recovered after Refresh; "Loading..." seen, Students switched right away; 15 s client timeout message seen and cleared after Refresh | Passed (manual) | None | n/a | docs/lab6/manual-evidence.md (screenshots viewed in session, not stored) |
+| MA6-02 | Manual: API alone, OpenAPI, cross-client, source inspection | n/a | Independent API, consistent OpenAPI, UI refreshes | API ran without the desktop; 11 OpenAPI paths match; ST-820 created via API appeared in desktop after Refresh; desktop has no database or server references | Passed (manual) | None | n/a | docs/lab6/manual-evidence.md (screenshots viewed in session, not stored) |
 
 ## Notes and limits
 - MA6-01: a stale red message was visible next to "Loading..." in one screenshot (cosmetic, cause not established). Window A log lines near the lock were not checked. The 15 s timeout is source evidence (App.axaml.cs line 55), not a separately timed observation.
@@ -99,3 +99,4 @@ Status is "Passed" only where the test ran in that run with its assertions enabl
 - TC6_U14_EligibilityTransitions.Restrict_S1_then_issue_is_refused_return_still_works_then_permit_and_issue_succeeds
 - TC6_U15_RegisterEquipment.Registering_EQ_008_returns_201_available_by_default_and_a_duplicate_EQ_001_returns_409
 - TC6_U16_UpdateEquipment.Editing_the_description_of_borrowed_E1_keeps_it_unavailable_and_keeps_its_history
+
