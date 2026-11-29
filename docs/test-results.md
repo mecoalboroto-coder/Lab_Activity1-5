@@ -78,3 +78,16 @@
 | Correction | None |
 | Retest outcome | Not required |
 | Evidence reference | `docs/evidence/T06.txt` (requests, responses, PostgreSQL reads before and after); `scripts/t06.ps1`. |
+
+## T07: Desktop as an HTTP client and state refresh
+
+| Field | Entry |
+|---|---|
+| Test ID / date / environment | T07, 2026-11-29. Windows, .NET 8, PostgreSQL 18, database `equipment_borrowing_test`, API at `http://localhost:5171`, Avalonia desktop at commit `62cda10`. Dataset reset before the run; fixed application date 2026-11-10. |
+| Expected result | The API answers with the desktop closed; the desktop has no database dependency; student and equipment create/edit, issue, return, multi-item checkout, histories and search work through the API; a change made by another HTTP client appears after a refresh; changes are persisted in PostgreSQL. |
+| Observed result | As expected. With the desktop closed, `GET /students` returned 200. The desktop project had no reference to Domain, Application or Infrastructure and no EF Core or Npgsql package, direct or transitive. In the desktop, ST-700 and EQ-008 were created and edited; a borrow while ST-700 was restricted was refused with the reason shown; after permitting, the borrow and return succeeded (the operator did this borrow and return twice, so ST-700 has two returned EQ-008 records); EQ-002 and EQ-006 were issued in one multi-item checkout. Another HTTP client then renamed ST-400 and added EQ-009; EQ-009 appeared in the desktop, and the API and PostgreSQL readbacks showed both changes. |
+| Pass / fail | **Pass** |
+| Issue / diagnosis | None. Limitation: no screenshot was captured of the renamed ST-400 on the desktop Students screen; that change is evidenced by the API and PostgreSQL readbacks. |
+| Correction | None |
+| Retest outcome | Not required |
+| Evidence reference | `docs/evidence/T07.txt` (API requests and responses, dependency listing, PostgreSQL reads before and after); `scripts/t07.ps1`; `docs/evidence/screenshots/T07-01` to `T07-12`. Code path: `src/EquipmentBorrowing.Desktop/App.axaml.cs` (`ConfigureServices`) registers `HttpClient` and `CampusApiClient`; the ViewModels call `Http/CampusApiClient.cs`; `ViewModels/MainWindowViewModel.cs` reloads related screens after changes and on navigation. |
