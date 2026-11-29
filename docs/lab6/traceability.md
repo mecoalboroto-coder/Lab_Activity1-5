@@ -5,7 +5,7 @@
 |---|---|
 | Lab 5 baseline | Tag `lab5-submitted` = commit 6ab5e53 (existing tag, not created for Lab 6) |
 | How verified | The 25 original Lab 5 tests passed on that commit. Those tests use in-memory repositories, so they are not evidence for PostgreSQL behavior. |
-| Final Lab 6 commit and tag | To be filled in when `lab6-submitted` is created |
+| Final Lab 6 commit and tag | Tag `lab6-submitted` on the final commit of branch lab6-work (see `git rev-parse lab6-submitted`). Last verified run: 60 passed, 0 failed. |
 | Test project | tests/EquipmentBorrowing.IntegrationTests (xUnit, Mvc.Testing, Npgsql) |
 | PostgreSQL setup | Database `equipment_borrowing_test`; env var LAB6_TEST_DB (refuses any other database); fixture/reset = scripts/reset-test-data.sql before every test; D = 2026-11-10 |
 | Reproduce | See README test section |
@@ -52,4 +52,5 @@ Results are from docs/lab6/test-run.txt (60 passed, 0 failed). Manual rows are i
 
 Manual: MA6-01 (desktop responsiveness) and MA6-02 (independent API, OpenAPI path list, cross-client refresh, dependency inspection) are in docs/lab6/manual-evidence.md.
 OpenAPI consistency is evidenced at path level only (11 paths).
+
 
