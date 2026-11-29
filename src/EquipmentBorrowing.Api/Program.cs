@@ -78,3 +78,5 @@ app.MapReadEndpoints();
 app.MapWriteEndpoints();
 
 app.Run();
+
+public partial class Program { }
